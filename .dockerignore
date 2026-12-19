@@ -12,8 +12,9 @@ __pycache__
 # Local config (real one is mounted at runtime; the example is fine to bake).
 pipeline/config.yaml
 
-# Generated state — these come in via named volumes at runtime.
+# Generated state: comes in via bind mounts / volumes at runtime, never baked.
 pipeline/drafts
+pipeline/state
 pipeline/.cache
 site/output
 
