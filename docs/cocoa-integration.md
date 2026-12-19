@@ -10,13 +10,16 @@ WUM is building a public, open history of Missoula grocery ad prices (see
 [open-data.md](open-data.md)). It's based on a Reddit post called "Project PIG"
 (Purchasing Intelligence Gateway): use price history plus your own receipts to
 tell whether a deal is actually good, then build a personal weekly shopping
-report.
+report. That post used Monarch Money. **Cocoa is the owner's own
+Monarch-style personal finance app, so Cocoa plays that role here.** Cocoa
+has no AI features today, just analytics scripts, so everything below is
+meant as plain scripts and SQL. AI is optional for later and not needed now.
 
 The work is split by privacy:
 
 | Lives in WUM (public, no accounts) | Lives in Cocoa (personal, private) |
 |---|---|
-| Weekly ad deals for every Missoula store | The household's own purchases: Monarch Money transactions, itemized receipts (Costco, Walmart, Amazon, Target via Retail Sync) |
+| Weekly ad deals for every Missoula store | The household's own purchases: Cocoa's transactions and any itemized receipts it holds |
 | Price history per store and item | What *we* actually paid, and how often we buy it |
 | Product normalization (`product_key`, planned) | Household preferences and habits, watchlist |
 | "Is this a good sale?" for everyone | "Should *we* stock up?" and the personalized weekly shopping report / list |
@@ -40,33 +43,37 @@ check `open-data.md` for the new schema before trusting the data.
 ## Suggested build in Cocoa
 
 1. **WUM sync**: fetch and cache as above, on a weekly schedule or on open.
-2. **Receipts DB**: itemized purchases from Monarch (via its MCP/API) and
-   receipts. Keep it Cocoa's own store and independent of Monarch, like the
-   PIG post says.
-3. **Product matching**: map receipt line items to WUM items. Use WUM's
-   `product_key` once it ships; until then, fuzzy match on name + size + unit
-   and keep a confirmed-mapping table so each match is only researched once.
+2. **Itemized purchases**: grocery transactions only give a store and a
+   total. Item-level comparison needs receipt line items in Cocoa's own
+   database. Until those exist, the store-level analytics in step 5 still work.
+3. **Product matching** (scripted, no AI): map receipt line items to WUM items.
+   Use WUM's `product_key` once it ships. Until then, use simple rules (lowercase,
+   strip punctuation, pull out size + unit, compare by `unit_price`), and keep a
+   hand-confirmed mapping table so each match is decided only once.
    If Cocoa builds a good normalizer first, offer it back to WUM so both sides
    share one product key.
 4. **Weekly personal report**: this week's WUM deals × things we buy × our own
    price history, flagged when a deal beats what we normally pay. Add stock-up
    alerts for unusual lows, and a by-store shopping list.
-5. **Trends**: per-product spend and price over time.
+5. **Trends**: per-product spend and price over time. Even without receipts,
+   Cocoa can join its grocery spending by store against WUM's weekly deal
+   counts and prices, e.g. "we spend most at Rosauers; here's how its sale
+   prices compare".
 
 ## Security: treat WUM data as untrusted input
 
 WUM's text fields (`item`, `note`, `caveats`) come from an AI reading store
 ads, which are content from outside. Cocoa should:
 
-- **Never let it act as instructions.** If Cocoa feeds WUM rows to an AI, pass
-  them as quoted data, not as part of the prompt. Don't give that step any
-  tools that touch Monarch or other personal data based on the text alone.
 - **Open the SQLite file defensively:** read-only (`mode=ro` URI),
   `PRAGMA trusted_schema=OFF`, and pull only the plain tables/columns you need.
   Or use the CSV.
 - **Escape on display.** Never render WUM strings as HTML.
 - **Keep the direction one-way.** Cocoa downloads from WUM and sends nothing
   back, so no personal data ever leaves Cocoa.
+- **If Cocoa adds AI someday:** pass WUM rows to it as quoted data, never as
+  instructions, and don't let anything driven by that text reach the personal
+  financial data. Store-ad text is outside content and could be crafted.
 
 ## Things to know
 
