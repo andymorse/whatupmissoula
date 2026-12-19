@@ -330,6 +330,15 @@ def render(report: WeeklyReport, out_dir: str | Path, *, ymca: dict | None = Non
     elif about_dir.exists():
         shutil.rmtree(about_dir)
 
+    # API & open-data docs → /api/index.html. The JSON it documents (/api/v1/,
+    # /data/, /llms.txt) is written at publish time by api.publish_data(), from
+    # the reviewed data only; this page is static and renders every time.
+    api_dir = out / "api"
+    api_dir.mkdir(parents=True, exist_ok=True)
+    (api_dir / "index.html").write_text(
+        env.get_template("api.html.j2").render(), encoding="utf-8")
+    sitemap_paths.append("/api/")
+
     _write_sitemap_and_robots(out, base_url, sitemap_paths)
 
     # Copy static assets (css, images) into the output tree.

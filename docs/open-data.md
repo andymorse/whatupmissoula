@@ -6,7 +6,16 @@ history, not the store's "was" price) done in the open: anyone can grab the
 data, whether that's a person with a spreadsheet, a researcher, or another app
 such as [Cocoa](cocoa-integration.md).
 
-## Files (on the live site)
+## API
+
+The site has a read-only JSON API at `/api/v1/`: this week's deals, top steals,
+stores, per-store price history, weeks, and events. It's documented for people
+at `/api/` (linked in the footer), for tools at `/api/v1/openapi.json`, and for
+AI agents at `/llms.txt`. It's made of static files rebuilt on each publish by
+`pipeline/api.py`, so there's no app server. Contract: fields are only added
+under `/api/v1/`; anything breaking goes to `/api/v2/`.
+
+## Bulk files (on the live site)
 
 | URL | What | Use it for |
 |---|---|---|
@@ -15,7 +24,7 @@ such as [Cocoa](cocoa-integration.md).
 | `/data/deals.csv` | The `deal_history` view, flattened | Spreadsheets, quick analysis |
 | `/report.json` | This week's full report (deals + top steals + events) | "What's on sale right now" |
 
-All four are served with `Access-Control-Allow-Origin: *`, so browser apps can
+All of these, plus `/api/v1/*` and `/llms.txt`, are served with `Access-Control-Allow-Origin: *`, so browser apps can
 fetch them directly. No key, no account, no rate-limit theater; please cache
 (the data changes once a week, normally Wednesday).
 
@@ -28,7 +37,8 @@ fetch them directly. No key, no account, no rate-limit theater; please cache
 - **`deals`**: one row per advertised item, `ad_week_id` → `ad_weeks.id`.
   `item` (ad wording), `category`, `sale_price`, `regular_price`, `unit`
   (`$/lb`, `$/oz`, …), `unit_price`, `requires_loyalty` (0/1), `caveats` (JSON
-  array), `confidence` (`high`/`medium`/`low`), `note`, `product_key`.
+  array), `confidence` (`high`/`medium`/`low`), `note`, `pick` (`editor` =
+  ★ Editor's Pick, `wum` = WUM Pick, else NULL), `product_key`.
 - **`deal_history`** (view): the two joined. This is what the CSV contains.
 - **`meta`**: `schema_version`, `updated_at`.
 

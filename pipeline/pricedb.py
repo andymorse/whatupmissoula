@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS deals (
     caveats          TEXT,                 -- JSON array of strings
     confidence       TEXT,                 -- extraction confidence: high/medium/low
     note             TEXT,
+    pick             TEXT,                 -- 'editor' (Editor's Pick) | 'wum' (WUM Pick) | NULL
     product_key      TEXT                  -- normalized product id (phase 1; NULL for now)
 );
 
@@ -73,14 +74,22 @@ VIEW = """
 CREATE VIEW IF NOT EXISTS deal_history AS
 SELECT w.week_of, w.store, w.store_kind, w.valid_from, w.valid_through,
        d.item, d.category, d.sale_price, d.regular_price, d.unit, d.unit_price,
-       d.requires_loyalty, d.caveats, d.confidence, d.note, d.product_key
+       d.requires_loyalty, d.caveats, d.confidence, d.note, d.pick, d.product_key
 FROM deals d JOIN ad_weeks w ON w.id = d.ad_week_id;
 """
 
 CSV_COLUMNS = ["week_of", "store", "store_kind", "valid_from", "valid_through",
                "item", "category", "sale_price", "regular_price", "unit",
                "unit_price", "requires_loyalty", "caveats", "confidence", "note",
-               "product_key"]
+               "pick", "product_key"]
+
+
+def pick_of(d) -> str | None:
+    """Public name for the site's badges: 'editor' = ★ Editor's Pick (the
+    owner's own list), 'wum' = WUM Pick (household staples). Never 'ai'."""
+    if not getattr(d, "watchlist_hit", False):
+        return None
+    return "editor" if d.watchlist_source == "mine" else "wum"
 
 
 def _csv_safe(v):
@@ -130,10 +139,10 @@ def record(db_path: str | Path, report: WeeklyReport) -> tuple[int, int]:
                 con.executemany(
                     "INSERT INTO deals (ad_week_id, item, category, sale_price,"
                     " regular_price, unit, unit_price, requires_loyalty, caveats,"
-                    " confidence, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " confidence, note, pick) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [(wid, d.item, d.category, d.sale_price, d.regular_price, d.unit,
                       d.unit_price, int(bool(d.requires_loyalty)),
-                      json.dumps(d.caveats or []), d.confidence, d.note)
+                      json.dumps(d.caveats or []), d.confidence, d.note, pick_of(d))
                      for d in s.deals])
                 n_stores += 1
                 n_deals += len(s.deals)

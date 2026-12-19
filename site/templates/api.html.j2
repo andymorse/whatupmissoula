@@ -1,0 +1,102 @@
+{% extends "base.html.j2" %}
+{% block title %}API &amp; Open Data — What's Up Missoula{% endblock %}
+{% block description %}Free, open JSON API for Missoula grocery deals, price history, and local events. No key, no sign-up — built for apps, spreadsheets, and AI tools.{% endblock %}
+{% block path %}/api/{% endblock %}
+{% set b = base_url or "" %}
+{% block body %}
+<header class="hero hero-events">
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <img src="/static/img/mark.png" alt="What's Up Missoula">
+        <span>What's Up Missoula</span>
+      </div>
+      <nav class="sitenav">
+        <a href="/">Deals</a>
+        <a href="/events/">Events</a>
+        <a href="/regulars/">Regulars</a>
+        <a href="/recommends/">Recommends</a>
+      </nav>
+    </div>
+    <span class="label">For developers</span>
+    <h1>API &amp; <em>Open Data</em></h1>
+    <p class="sub">Every Missoula grocery deal we publish, with its full price history, plus this week's events. Free and open for any app, spreadsheet, or AI tool. No key, no sign-up.</p>
+  </div>
+</header>
+
+<section class="section apidoc">
+  <div class="container">
+
+    <div class="rec-note">
+      <span class="label">Quick start</span>
+      <p>It's plain JSON at fixed URLs, so any tool that can fetch a web page can use it. Start at the index; it lists every endpoint.</p>
+      <pre><code>curl {{ b }}/api/v1/index.json
+curl {{ b }}/api/v1/deals.json</code></pre>
+    </div>
+
+    <h2>Endpoints</h2>
+    <p class="order-note">All <code>GET</code>, all JSON, base <code>{{ b or "https://this-site" }}/api/v1</code>. Updated once a week, usually Wednesday, after we review the ads.</p>
+    <div class="table-wrap">
+    <table class="deals apitable">
+      <thead><tr><th>Endpoint</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td><a href="/api/v1/index.json"><code>/index.json</code></a></td><td>Start here: every endpoint URL, the current week, last update, license.</td></tr>
+        <tr><td><a href="/api/v1/deals.json"><code>/deals.json</code></a></td><td>Every advertised item this week, all stores, with ad dates.</td></tr>
+        <tr><td><a href="/api/v1/top-steals.json"><code>/top-steals.json</code></a></td><td>This week's Top Steals and best store, the same ones as on the home page.</td></tr>
+        <tr><td><a href="/api/v1/stores.json"><code>/stores.json</code></a></td><td>Each store, how many weeks we've recorded, and a link to its history.</td></tr>
+        <tr><td><code>/stores/{slug}.json</code></td><td>One store's complete price history, week by week.</td></tr>
+        <tr><td><a href="/api/v1/weeks.json"><code>/weeks.json</code></a></td><td>Every week we've recorded.</td></tr>
+        <tr><td><code>/weeks/{week_of}.json</code></td><td>Every store's deals for one week (<code>week_of</code> is the ISO Monday, e.g. <code>2026-12-14</code>).</td></tr>
+        <tr><td><a href="/api/v1/events.json"><code>/events.json</code></a></td><td>This week's local events.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2>Bulk downloads</h2>
+    <p class="order-note">The whole price history in one file, for real analysis.</p>
+    <div class="table-wrap">
+    <table class="deals apitable">
+      <tbody>
+        <tr><td><a href="/data/prices.sqlite"><code>/data/prices.sqlite</code></a></td><td>SQLite database. Query the <code>deal_history</code> view.</td></tr>
+        <tr><td><a href="/data/deals.csv"><code>/data/deals.csv</code></a></td><td>The same rows as CSV. Opens in Excel or Google Sheets.</td></tr>
+        <tr><td><a href="/data/index.json"><code>/data/index.json</code></a></td><td>Manifest: row count, week range, stores, last update.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2>A deal looks like this</h2>
+    <pre><code>{
+  "store": "Rosauers",
+  "store_slug": "rosauers",
+  "valid_from": "2026-12-16",
+  "valid_through": "2026-12-22",
+  "item": "Large Grade A eggs, dozen",
+  "category": "dairy_eggs",
+  "sale_price": 1.99,
+  "regular_price": 3.49,
+  "percent_off": 43,
+  "unit": "$/dozen",
+  "unit_price": 1.99,
+  "requires_loyalty": true,
+  "caveats": ["limit 4"],
+  "confidence": "high",
+  "note": null,
+  "pick": "editor"
+}</code></pre>
+    <p class="order-note"><code>pick</code> is <code>"editor"</code> for a ★ Editor's Pick, <code>"wum"</code> for a WUM Pick, otherwise <code>null</code>. <code>category</code> is one of produce, meat_seafood, dairy_eggs, bakery, pantry, frozen, beverages, snacks, household, other. Field-by-field details are in the <a href="/api/v1/openapi.json">OpenAPI spec</a>.</p>
+
+    <h2>For AI tools &amp; agents</h2>
+    <p class="order-note">Point your assistant or agent at <a href="/llms.txt"><code>/llms.txt</code></a> (a short guide to everything here) or the <a href="/api/v1/openapi.json">OpenAPI spec</a>. Most agents that can fetch a URL can use the API from there.</p>
+
+    <div class="rec-note">
+      <span class="label">Good to know</span>
+      <p><strong>Advertised prices.</strong> These come from stores' weekly ads, so they're mostly sale prices, not everyday shelf prices. <code>regular_price</code> is the store's own "was" price.</p>
+      <p><strong>Read by AI, checked by a person.</strong> An AI reads the ads and we review every week before it publishes. Mistakes can still slip through, so check <code>confidence</code>.</p>
+      <p><strong>History starts December 2026.</strong> Weeks before that weren't kept.</p>
+      <p><strong>Open &amp; free.</strong> Licensed <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>: use it for anything, just credit "What's Up Missoula." No key, no rate limit, CORS open. Please cache; it only changes weekly.</p>
+      <p><strong>Stable.</strong> Under <code>/api/v1/</code> fields are only ever added. Anything breaking gets a new <code>/api/v2/</code>.</p>
+    </div>
+
+  </div>
+</section>
+{% endblock %}

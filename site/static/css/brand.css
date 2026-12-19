@@ -443,3 +443,27 @@ footer p:last-child { margin-bottom: 0; }
 @media (max-width: 480px) {
   .ymca-row { grid-template-columns: 7.2em 1fr; gap: 8px; font-size: 16px; }
 }
+
+/* API & open-data docs (/api/). Reuses .rec-note, table.deals, .order-note. */
+.apidoc h2 { margin-top: 48px; }
+.apidoc .rec-note + h2 { margin-top: 40px; }
+.apidoc code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em; background: rgba(2,84,146,0.07); color: var(--navy-deep);
+  border-radius: 6px; padding: 1px 6px; }
+.apidoc pre { background: var(--navy-deep); color: #e8f1f8; border-radius: var(--radius);
+  padding: 18px 20px; overflow-x: auto; margin-top: 14px; line-height: 1.5; font-size: 14px; }
+.apidoc pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+.apidoc .rec-note p + p { margin-top: 10px; }
+.apidoc .table-wrap { overflow-x: auto; margin-top: 16px; }
+.apidoc table.apitable td:first-child { white-space: nowrap; }
+.apidoc table.apitable a { color: var(--navy); text-decoration: none; }
+.apidoc table.apitable a:hover { text-decoration: underline; }
+.apidoc .order-note a { color: var(--navy); }
+.apidoc .order-note + .rec-note { margin-top: 32px; }
+@media (max-width: 600px) {
+  /* Stack endpoint | description so the description isn't a 1-word column. */
+  .apidoc table.apitable thead { display: none; }
+  .apidoc table.apitable tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+  .apidoc table.apitable td { display: block; border: 0; padding: 2px 4px; }
+  .apidoc table.apitable td:first-child { white-space: normal; }
+}

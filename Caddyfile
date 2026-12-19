@@ -28,7 +28,7 @@
 
 	# Open data (docs/open-data.md): anyone — including other web apps like
 	# Cocoa — may fetch the price history and the current week's report.
-	@opendata path /data/* /report.json
+	@opendata path /data/* /api/v1/* /report.json /llms.txt
 	header @opendata {
 		Access-Control-Allow-Origin "*"
 		Cache-Control "public, max-age=3600"

@@ -26,15 +26,19 @@ The work is split by privacy:
 
 WUM never receives personal data. Cocoa only *reads* from WUM.
 
-## How Cocoa connects (no auth, no API to call)
+## How Cocoa connects (no auth, no key)
+
+WUM's public API is documented at `https://<WUM_DOMAIN>/api/` (OpenAPI spec at
+`/api/v1/openapi.json`). For Cocoa, the simplest path is:
 
 1. `GET https://<WUM_DOMAIN>/data/index.json` returns the manifest. Compare
    `updated_at` with the last sync, and stop if nothing changed. New data
    normally lands Wednesdays.
 2. `GET /data/prices.sqlite` (full DB) or `/data/deals.csv` (flat). Pull the
    whole thing each time. It's small, and that avoids building a sync protocol.
-3. Optionally `GET /report.json` for the current week's deals, the top steals,
-   and the week's `valid_from`/`valid_through`.
+3. For a small, focused pull, use the JSON API instead: `/api/v1/deals.json`
+   (this week, all stores), `/api/v1/stores/{slug}.json` (one store's history),
+   `/api/v1/top-steals.json`.
 
 CORS is open (`Access-Control-Allow-Origin: *`), so this works from a browser
 app as well as a server. Pin `schema_version` from the manifest. If it goes up,

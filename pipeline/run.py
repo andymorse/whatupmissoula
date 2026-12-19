@@ -145,22 +145,18 @@ def main() -> int:
 
     if args.publish:
         from publish import promote
-        # Open price history: record the reviewed week, then export the public
-        # copies into the draft so promote() carries them live as /data/.
-        # A failure here must not block the publish — the DB is additive.
-        draft_report = draft_dir / "report.json"
-        if draft_report.exists():
+        # Open data: record the reviewed week in the price DB, then write
+        # /data/, /api/v1/ and /llms.txt into the draft so promote() carries
+        # them live. A failure here must not block the publish.
+        if (draft_dir / "report.json").exists():
             try:
-                import pricedb
+                import api
                 from render import _base_url
-                db_path = HERE / "state" / "prices.sqlite"
-                rep = WeeklyReport.from_dict(json.loads(draft_report.read_text(encoding="utf-8")))
-                n_s, n_d = pricedb.record(db_path, rep)
-                pricedb.export(db_path, draft_dir / "data", base_url=_base_url())
-                print(f"Price history: recorded {n_d} deal(s) from {n_s} store(s) "
-                      f"for week_of {rep.week_of}; exported /data/")
+                msg = api.publish_data(draft_dir, HERE / "state" / "prices.sqlite",
+                                       _base_url())
+                print(f"Open data: {msg}")
             except Exception as e:  # noqa: BLE001
-                print(f"  ! price history not updated: {e}", file=sys.stderr)
+                print(f"  ! open data/API not updated: {e}", file=sys.stderr)
         out = promote(draft_dir, live_dir)
         print(f"Published draft → {out}")
         return 0
