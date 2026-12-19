@@ -1,0 +1,116 @@
+# Stock-up list: freezer-friendly bulk buys and the price that makes each one
+# worth stocking up on. Owner-curated; edit freely.
+#
+# Matched by plain code (pipeline/stockup.py), not by the AI: same answer every
+# week, no AI cost. A deal is a "stock-up" when its $/lb is at or under
+# `target`. Price history (lowest in N weeks) is added from the price DB as it
+# builds up.
+#
+# Fields:
+#   name     what the site calls it
+#   match    any of these words/phrases in the deal's item name (case-insensitive,
+#            whole words, plural ok: "drumstick" matches "Drumsticks")
+#   all      (optional) every one of these must ALSO appear
+#   exclude  (optional) skip the deal if any of these appear
+#   target   stock-up price, $/lb (only $/lb deals are compared, so case packs
+#            and "each" prices are left out, and can't trip a false alert)
+#   freezer_months  how long it keeps frozen. Leave blank until filled from
+#            USDA FoodKeeper (foodsafety.gov), never from memory or AI.
+#
+# Starter targets set 2026-12-19 from that week's Missoula ads (noted per item).
+# They're opening guesses: tighten or loosen as history comes in.
+
+published: false   # page not live yet; flip once ~6-8 weeks of history exist
+
+items:
+  - name: Whole chicken
+    match: ["whole chicken", "whole fryer", "fryer chicken", "whole roaster"]
+    exclude: ["rotisserie", "cooked", "breaded"]
+    target: 1.29
+    freezer_months:
+    # none advertised 2026-12-14
+
+  - name: Chicken thighs (bone-in)
+    match: ["chicken thigh"]
+    exclude: ["boneless", "breaded", "cooked", "tempura"]
+    target: 1.49
+    freezer_months:
+    # 2026-12-14: $1.39 Orange Street, $1.89 Pattee Creek
+
+  - name: Drumsticks & leg quarters
+    match: ["drumstick", "leg quarter"]
+    exclude: ["breaded", "cooked", "turkey"]
+    target: 0.99
+    freezer_months:
+    # 2026-12-14: $0.79 Orange Street drumsticks, $0.80 Pattee 10 lb leg quarters
+
+  - name: Boneless chicken breast
+    match: ["chicken breast"]
+    all: ["boneless"]
+    exclude: ["breaded", "cooked", "tender", "fritter", "tempura", "soup"]
+    target: 1.99
+    freezer_months:
+    # 2026-12-14: $1.99 Orange Street, $3.99 Rosauers
+
+  - name: Whole turkey
+    match: ["whole turkey"]
+    exclude: ["breast", "cooked", "smoked"]
+    target: 0.99
+    freezer_months:
+    # 2026-12-14: $1.99 Albertsons (holiday lows usually run lower)
+
+  - name: Pork loin (boneless)
+    match: ["pork loin"]
+    exclude: ["tenderloin", "chop", "sausage", "cooked"]
+    target: 1.99
+    freezer_months:
+    # 2026-12-14: $1.79 Orange Street, $1.99 Rosauers, $3.99 Albertsons
+
+  - name: Pork shoulder / butt
+    match: ["pork shoulder", "pork butt", "boston butt"]
+    exclude: ["sausage", "cooked", "pulled"]
+    target: 1.79
+    freezer_months:
+    # none advertised 2026-12-14
+
+  - name: Ham (bone-in)
+    match: ["ham"]          # whole-word match, so never "hamburger"/"Hamilton"
+    exclude: ["boneless", "lunch", "deli", "steak", "diced", "cooked ham slices"]
+    target: 1.49
+    freezer_months:
+    # 2026-12-14: $0.97 Albertsons shank, $1.77 spiral, $1.99-2.49 Rosauers
+
+  - name: Ground beef
+    match: ["ground beef", "ground chuck"]
+    exclude: ["patties", "cooked"]
+    target: 3.99
+    freezer_months:
+    # 2026-12-14: $3.99 Rosauers 80%, $5.98 Pattee Creek
+
+  - name: Chuck roast
+    match: ["chuck roast", "chuck roll", "pot roast"]
+    exclude: ["cooked"]
+    target: 5.99
+    freezer_months:
+    # none advertised 2026-12-14 (CHEF'STORE case only)
+
+  - name: Bacon
+    match: ["bacon"]
+    exclude: ["bits", "cooked", "turkey bacon", "jerky"]
+    target: 3.99
+    freezer_months:
+    # 2026-12-14: $3.99 Albertsons, $3.99/lb Orange Street 24 oz, $4.99 Pattee
+
+  - name: Butter
+    match: ["butter"]
+    exclude: ["peanut", "almond", "cookie", "spread", "garlic", "whipped", "buttermilk", "butterball", "apple butter"]
+    target: 2.99
+    freezer_months:
+    # 2026-12-14: $1.99 Albertsons, $2.00 Rosauers, $2.99 Pattee Creek
+
+  - name: Block cheese
+    match: ["chunk cheese", "block cheese", "cheddar", "loaf cheese"]
+    exclude: ["shredded", "sliced", "string", "cream cheese", "spread", "crackers"]
+    target: 3.49
+    freezer_months:
+    # 2026-12-14: $2.99 Pattee Creek Food Club 16 oz
