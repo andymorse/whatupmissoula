@@ -323,7 +323,7 @@ apt update && apt install --only-upgrade caddy   # restarts Caddy; certs persist
 caddy version
 ```
 
-### One-time: moving Caddy out of Docker (done 2026-12)
+### One-time: moving Caddy out of Docker (Dec 2026 migration)
 
 Only for a box set up before this change (Caddy in the `wum-caddy` container,
 site and state in Docker volumes). Takes about 10 minutes; the site is down only for
