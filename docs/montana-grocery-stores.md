@@ -35,6 +35,74 @@ https://dphhs.mt.gov/assets/ecfsd/WIC/Retailers/eWICInforForRetailers/WICVendorL
 
 ---
 
+## Signup plan: one signup per ad, not per store
+
+Many stores share a single ad, so you only need to subscribe (or fetch) once
+per **ad**, not once per store. This is the list to hand Duet. Counts are
+approximate.
+
+### Already covered: no new signups
+
+| Ad | Stores it covers | How we get it now |
+|---|---|---|
+| Albertsons division ad | 30 Albertsons | Flipp (light use, as today) |
+| URM Harvest Foods "Indexed Weekly" | ~12: Bigfork, Lakeside, Ronan, Pattee Creek, Burnt Fork, Darby, Great Falls, Lolo, St. Ignatius, Troy, Eureka, Thompson Falls (+ Cut Bank?) | Flipp, same flyer already pulled for Pattee Creek |
+| Super 1 Idaho + Montana circular | 8 Super 1 | Existing Constant Contact email |
+| Yoke's | 2 (Missoula) | Existing email (one shared ad) |
+
+**About 52 stores are already covered with zero new signups.** Expanding them
+statewide is mostly config work: label which towns each ad covers. No new
+sources.
+
+### Sign up once, covers several stores
+
+| Signup | Stores it covers | Notes |
+|---|---|---|
+| **Natural Grocers** (naturalgrocers.com/join) | 4 (Billings, Helena, Kalispell, Missoula) | Chain-wide flyer |
+| **Bozeman Community Food Co-op** FoodEnews | 2 (West Main + Downtown) | |
+| **Picchioni's IGA** (picchionisiga.com) | 2 (Roundup + Forsyth) | Needs a browser check for the signup |
+| **Stokes Market** (stokesmarket.com) | ~5 (Havre, Conrad, Florence, Anaconda, Butte) | Needs a browser check; the ad may be per store |
+| **Rosauers** (rosauers.com/signup/) | 5 | Ads are per store; check whether one signup can pick several stores, otherwise up to 4 more (Belgrade, Bozeman, Kalispell, Libby) |
+| **CHEF'STORE** promo email | 3 | Specials are per store; one signup may be enough, check |
+| **INFRA natural-foods flyer** (via Real Food's Mailchimp, or each store's link) | Real Food (Helena), Third Street Market (Whitefish), maybe Mountain Valley Foods + Withey's (Kalispell) | Comes in **regional editions** (e.g. "NW"), so plan one per region, not one per store |
+| **Smith's** (Kroger division ad) | 4 | Needs a Kroger loyalty account, so the owner decides |
+| **Safeway** | 9 | Probably the same Albertsons division ad. If so, it's already covered: **check before signing up** |
+
+### Sign up once, one store each
+
+Lockwood IGA (Billings), Burnt Fork Market (Stevensville: its own specials on
+top of the Harvest ad), Castle Mountain Grocery (White Sulphur Springs), Rex's
+Market (Choteau), Midtown Market 2 (Harlowton), Roxy's Market (Big Sky),
+Hungry Moose (Big Sky), Madison Foods (Ennis, needs a browser check).
+
+### Web ad, no email: fetch once, or ask the store to email it
+
+| Ad | Stores it covers |
+|---|---|
+| **Reynolds Market** weekly ad | 5 (Glendive, Glasgow, Sidney, Miles City, Baker) |
+| **Town & Country** regional ads | 9 stores across **5 regional editions** (Bozeman, Billings, Helena, Dillon, Lewistown) + an Organic ad |
+| 2J's Fresh Market monthly flyer | 1 (Great Falls) |
+
+### Not one-for-all, even though it looks like it
+
+- **IGA:** the national ad is hosted separately for each store (`<store>.ideal.sale/<id>`), and each owner sets their own prices. Every IGA is a separate signup (most have no email at all).
+- **Multi-location independents with no ad found:** Heavens Peak (Libby + Eureka), Tande Grocery (Scobey + Poplar), Bear Paw Meats (Havre + Chinook), Watson's Market (Troy + Eureka, already covered by the Harvest ad).
+
+### Bottom line
+
+| | Signups / fetches | Stores covered |
+|---|---|---|
+| Already covered | 0 | ~52 |
+| Multi-store signups | ~7–12 (depends on the Rosauers/CHEF'STORE/INFRA checks) | ~25–30 |
+| Single-store signups | ~8 | 8 |
+| Web ads to fetch or request | ~8 (Reynolds 1, Town & Country ~6, 2J's 1) | ~15 |
+
+That's **about 25–30 signups or fetches for roughly 100 stores**, instead of
+one per store. The rest (Walmart, Costco, WinCo, Sam's Club: no weekly ad) and
+most small independents (no ad online) aren't reachable this way.
+
+---
+
 ## Chains and multi-store banners
 
 ### Albertsons: 30 stores
