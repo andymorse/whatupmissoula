@@ -26,6 +26,14 @@
 		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://app.rybbit.io; connect-src 'self' https://app.rybbit.io; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 
+	# Open data (docs/open-data.md): anyone — including other web apps like
+	# Cocoa — may fetch the price history and the current week's report.
+	@opendata path /data/* /report.json
+	header @opendata {
+		Access-Control-Allow-Origin "*"
+		Cache-Control "public, max-age=3600"
+	}
+
 	# 404s shouldn't echo whatever the client asked for back at them.
 	handle_errors {
 		respond "Not found." 404

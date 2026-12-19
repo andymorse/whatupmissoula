@@ -26,6 +26,12 @@ hold. Link to an issue or a doc if there's more detail.
   to publish. No web backend needed (reuses the existing IMAP plumbing). This
   is what makes hands-off automation safe. Phase 2 of the plan above.
 
+- [ ] **Open price history (PIG-style)** — every published week's deals saved to
+  a public SQLite + CSV at `/data/` (phase 0 shipped 2026-12-19). Next: product
+  normalization, then "lowest in N weeks" badges once ~3 months exist. Personal
+  side (receipts, Monarch) lives in Cocoa. See [open-data.md](docs/open-data.md),
+  [cocoa-integration.md](docs/cocoa-integration.md).
+
 ## Next
 *Decided, not started.*
 
