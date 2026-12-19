@@ -103,6 +103,14 @@ def _body(report: WeeklyReport, draft_dir, cfg: dict) -> str:
             lines.append(f"  - {t.item} — {price} @ {t.store}")
         lines.append("")
 
+    # Stock-up check (site/data/stockup.yaml) against price history. Never
+    # allowed to cost us the email: any failure just drops the section.
+    try:
+        from stockup import email_lines
+        lines += email_lines(report.to_dict())
+    except Exception as e:  # noqa: BLE001
+        lines += [f"(Stock-up check skipped: {type(e).__name__}: {e})", ""]
+
     if report.events:
         lines.append(f"Events: {len(report.events)}")
         lines.append("")

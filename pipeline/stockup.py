@@ -116,6 +116,31 @@ def find(report: dict, rules: list[Rule], db_path: Path = DB) -> list[dict]:
     return out
 
 
+def email_lines(report: dict, db_path: Path = DB) -> list[str]:
+    """Stock-up section for the Wednesday review email (notify.py)."""
+    rules, _ = load_rules()
+    results = find(report, rules, db_path)
+    hits = [r for r in results if r["stock_up"]]
+    near = [r for r in results if r["deals"] and not r["stock_up"]]
+    if not hits and not near:
+        return []
+    lines = [f"Stock-up buys ({len(hits)} at or under your target $/lb)"]
+    for r in hits:
+        d, h = r["deals"][0], r["history"]
+        note = ""
+        if r["lowest_seen"]:
+            note = f"  <-- LOWEST in {h['weeks'] + 1} weeks tracked"
+        elif h["weeks"]:
+            note = f"  (low so far ${h['low']:.2f}, {h['low_week']})"
+        lines.append(f"  - {r['name']}: ${d['per_lb']:.2f}/lb @ {d['store']}"
+                     f" (target ${r['target']:.2f}){note}")
+    if near:
+        lines.append("  Also on sale, above target: " + "; ".join(
+            f"{r['name']} ${r['deals'][0]['per_lb']:.2f}" for r in near))
+    lines.append("  (targets: site/data/stockup.yaml)")
+    return lines + [""]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("report", nargs="?", help="report.json (default: current draft)")
