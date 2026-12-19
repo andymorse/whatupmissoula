@@ -1,0 +1,4 @@
+# /etc/caddy/Caddyfile on the VPS. Install: cp deploy/caddy/Caddyfile /etc/caddy/
+# The real config is the repo's Caddyfile, so `git pull` + `systemctl reload
+# caddy` is the whole update; this stub never needs to change.
+import /srv/wum/Caddyfile

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# wum-backup-pull: run ON THE HOME BACKUP BOX, never on the VPS.
+#
+# Pulls the price-history snapshot (state/backup/prices.sqlite, rewritten on
+# every publish) from the VPS over NetBird, checks it, and keeps dated copies.
+#
+# Why pull, not push: the VPS holds no credentials for anything at home. If the
+# VPS is compromised, the attacker gets a read-only rrsync key's *server* half
+# and nothing else; NetBird policy only lets home → VPS:22. And because every
+# good copy is kept under its own date, a compromised VPS serving garbage can't
+# overwrite history: the bad file fails the check or just becomes one more
+# dated copy next to the good ones.
+#
+# One-time setup: docs/deploy.md §9.
+# Schedule: systemd timer or cron, daily is plenty (the DB changes weekly).
+#
+# Config (env vars, or edit the defaults):
+#   WUM_BACKUP_HOST       NetBird IP / hostname of wum01        (required)
+#   WUM_BACKUP_KEY        SSH key for the wumbackup user        (~/.ssh/wum_backup)
+#   WUM_BACKUP_DIR        where copies live                     (~/backups/wum)
+#   WUM_BACKUP_KEEP_DAYS  prune dated copies older than this    (365; newest 10 always kept)
+set -euo pipefail
+umask 077
+
+HOST="${WUM_BACKUP_HOST:?set WUM_BACKUP_HOST to the VPS NetBird IP or name}"
+KEY="${WUM_BACKUP_KEY:-$HOME/.ssh/wum_backup}"
+DEST="${WUM_BACKUP_DIR:-$HOME/backups/wum}"
+KEEP_DAYS="${WUM_BACKUP_KEEP_DAYS:-365}"
+
+mkdir -p "$DEST/incoming" "$DEST/dated"
+
+# rrsync on the VPS pins this key to state/backup/, read-only; paths are
+# relative to that folder, so "./" is the whole of it.
+rsync -a --timeout=120 \
+  -e "ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+  "wumbackup@$HOST:./" "$DEST/incoming/"
+
+new="$DEST/incoming/prices.sqlite"
+[[ -s "$new" ]] || { echo "wum-backup-pull: no snapshot received" >&2; exit 1; }
+
+# Treat the pulled file as untrusted: open read-only with trusted_schema off,
+# isolated Python (-I), and require a clean integrity check plus the tables
+# we expect before it's allowed into the dated set.
+python3 -I - "$new" <<'PY'
+import sqlite3, sys
+uri = "file:" + sys.argv[1] + "?mode=ro"
+try:
+    con = sqlite3.connect(uri, uri=True)
+    con.execute("PRAGMA trusted_schema = OFF")
+    ok = con.execute("PRAGMA integrity_check").fetchone()[0]
+    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+except sqlite3.DatabaseError as e:
+    sys.exit(f"wum-backup-pull: snapshot is not a valid database ({e}); kept old copies")
+if ok != "ok" or not {"ad_weeks", "deals", "meta"} <= tables:
+    sys.exit(f"wum-backup-pull: snapshot failed check ({ok}; tables={sorted(tables)})")
+weeks = con.execute("SELECT COUNT(DISTINCT week_of) FROM ad_weeks").fetchone()[0]
+deals = con.execute("SELECT COUNT(*) FROM deals").fetchone()[0]
+print(f"wum-backup-pull: snapshot ok: {weeks} week(s), {deals} deal(s)")
+PY
+
+# Keep a dated copy only when it changed (the DB only changes on publish).
+latest="$(ls -1 "$DEST/dated"/prices-*.sqlite 2>/dev/null | tail -n 1 || true)"
+if [[ -n "$latest" ]] && cmp -s "$new" "$latest"; then
+  echo "wum-backup-pull: unchanged since $(basename "$latest")"
+else
+  cp -p "$new" "$DEST/dated/prices-$(date +%Y-%m-%d_%H%M).sqlite"
+  echo "wum-backup-pull: saved new dated copy"
+fi
+
+# Prune old copies, but never below the newest 10.
+ls -1t "$DEST/dated"/prices-*.sqlite 2>/dev/null | tail -n +11 | while read -r f; do
+  if [[ -n "$(find "$f" -mtime +"$KEEP_DAYS" 2>/dev/null)" ]]; then rm -f -- "$f"; fi
+done

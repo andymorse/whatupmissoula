@@ -153,6 +153,28 @@ def record(db_path: str | Path, report: WeeklyReport) -> tuple[int, int]:
     return n_stores, n_deals
 
 
+def snapshot(db_path: str | Path, dest: str | Path) -> Path:
+    """Write a consistent copy of the DB to ``dest`` for the off-site backup.
+
+    The home box pulls this file (docs/deploy.md §9), so it must never be seen
+    half-written: VACUUM INTO a temp file in the same folder, then an atomic
+    rename. The DB only changes on publish, so one snapshot per publish is a
+    complete backup.
+    """
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    if tmp.exists():
+        tmp.unlink()
+    con = connect(db_path)
+    try:
+        con.execute("VACUUM INTO ?", (str(tmp),))
+    finally:
+        con.close()
+    tmp.replace(dest)
+    return dest
+
+
 def export(db_path: str | Path, out_dir: str | Path, *, base_url: str | None = None,
            license_id: str = "CC-BY-4.0") -> Path:
     """Write the public copies into ``out_dir`` (the site's /data/ folder)."""

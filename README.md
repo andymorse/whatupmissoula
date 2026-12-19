@@ -25,11 +25,11 @@ never faces the internet.
 │  3. AI applies guidance + ai/watchlist.md picks, builds WeeklyReport     │
 │  4. render         → Jinja2 templates → static HTML (a DRAFT)            │
 │  5. (you review the draft)                                               │
-│  6. publish        → promote draft → wum_site volume                     │
+│  6. publish        → promote draft → site/output + /api/ + price DB      │
 └──────────────────────────────────────────────────────────────────────────┘
                                   │ only static files cross over
                                   ▼
-┌─ Public surface: Caddy serving static files (auto-TLS) ──────────────────┐
+┌─ Public surface: host Caddy serving static files (auto-TLS) ─────────────┐
 │  ports 80/443 only · TLS via Let's Encrypt · no app runtime · no secrets │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -81,9 +81,11 @@ site/
   templates/              Jinja2 templates (brand-styled)
   static/css/brand.css    Fractional design tokens + WUM styles
   static/img/             Logo and assets
-docker-compose.yml        Caddy (long-running) + pipeline (one-shot)
-Caddyfile                 TLS + static serve + security headers
-docs/deploy.md            Step-by-step VPS runbook (Hetzner + Docker + Caddy)
+docker-compose.yml        pipeline (one-shot); Caddy runs on the host
+Caddyfile                 TLS + static serve + security headers (host Caddy imports it)
+deploy/caddy/             /etc/caddy stub + systemd drop-in for host Caddy
+scripts/wum-backup-pull   home box: pull the price DB snapshot over NetBird
+docs/deploy.md            Step-by-step VPS runbook (Hetzner + Docker pipeline + host Caddy)
 ```
 
 ## Status
@@ -359,18 +361,18 @@ cp pipeline/config.example.yaml pipeline/config.yaml
 nano pipeline/config.yaml  # confirm stores list matches what you want this week
 ```
 
-**5. Build the pipeline image + bring up Caddy.**
+**5. Build the pipeline image + bring up Caddy.** Caddy runs on the host
+(apt package + systemd) so it updates with the OS. Full steps, including the
+`/etc/caddy` stub and env file, are in [docs/deploy.md §5](docs/deploy.md).
 
 ```bash
 docker compose build pipeline    # ~5 min first time (Python + Chromium + Poppler)
-docker compose up -d caddy       # starts Caddy; auto-issues TLS for WUM_DOMAIN
-
-# Watch the cert handshake — look for "certificate obtained successfully"
-docker compose logs -f caddy
+# …then install + configure host Caddy per docs/deploy.md §5
+journalctl -u caddy -f           # look for "certificate obtained successfully"
 ```
 
-The first hit at `https://<domain>` will return 404 until step 7 — the
-volume Caddy serves is empty until the first publish. That's expected.
+The first hit at `https://<domain>` will return 404 until step 7. The
+`site/output` folder Caddy serves is empty until the first publish. That's expected.
 
 **6. First weekly run** (builds a draft, doesn't publish):
 

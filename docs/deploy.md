@@ -1,4 +1,4 @@
-# Deployment — single-host VPS (Caddy + Docker)
+# Deployment — single-host VPS (host Caddy + Docker pipeline)
 
 Target: one low-spec US VPS running Ubuntu LTS, Caddy serving the rendered
 static site, the weekly pipeline running as a one-shot Docker container.
@@ -95,7 +95,7 @@ cp pipeline/config.example.yaml pipeline/config.yaml
 nano pipeline/config.yaml   # confirm stores list is current
 ```
 
-## 5. Build + bring up Caddy
+## 5. Build the pipeline + bring up Caddy
 
 The pipeline container drops to a non-root user (uid 1000) so a bug or SSRF
 in the weekly job can't touch the image. That user has to read the mounted
@@ -117,11 +117,48 @@ chmod 600 .env
 # (Uploads via SFTP land as root; the container still needs to move them.)
 chown -R 1000:1000 drops
 
+# Live site + pipeline state (price DB, backup snapshot) are host folders the
+# container writes as uid 1000. Host Caddy reads site/output; the backup user
+# reads pipeline/state/backup. Both stay world-readable (755/644): it's all
+# public data.
+mkdir -p site/output pipeline/state
+chown -R 1000:1000 site/output pipeline/state
+
 docker compose build pipeline    # builds the python + chromium image (~5 min first time)
-docker compose up -d caddy       # starts Caddy; auto-issues TLS for WUM_DOMAIN
+```
+
+**Caddy runs on the host, not in Docker**, from Caddy's own apt repo, so it
+gets security updates through `unattended-upgrades` with the rest of the OS
+and runs as the unprivileged `caddy` user under systemd. The repo's
+`Caddyfile` stays the single source of config; `/etc/caddy/Caddyfile` is a
+one-line stub that imports it.
+
+```bash
+# Caddy's official apt repo (https://caddyserver.com/docs/install#debian-ubuntu-raspbian)
+apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
+  | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
+  > /etc/apt/sources.list.d/caddy-stable.list
+apt update && apt install -y caddy
+
+# Let unattended-upgrades update Caddy too (it only does Ubuntu's own repos
+# by default).
+echo 'Unattended-Upgrade::Origins-Pattern { "site=dl.cloudsmith.io,component=main"; };' \
+  > /etc/apt/apt.conf.d/52caddy-unattended
+
+# Config: stub that imports /srv/wum/Caddyfile, plus ONLY the two env values
+# Caddy needs (never point it at /srv/wum/.env, which holds the AI key).
+cp deploy/caddy/Caddyfile /etc/caddy/Caddyfile
+cp deploy/caddy/wum.env.example /etc/caddy/wum.env && nano /etc/caddy/wum.env
+mkdir -p /etc/systemd/system/caddy.service.d
+cp deploy/caddy/wum.conf /etc/systemd/system/caddy.service.d/wum.conf
+systemctl daemon-reload
+caddy validate --config /etc/caddy/Caddyfile --envfile /etc/caddy/wum.env
+systemctl restart caddy
 
 # Watch the cert handshake — should see "certificate obtained successfully"
-docker compose logs -f caddy
+journalctl -u caddy -f
 ```
 
 Two traps worth knowing, both learned the hard way:
@@ -131,7 +168,9 @@ Two traps worth knowing, both learned the hard way:
   Only the two writable surfaces need uid 1000 — `.env` and `drops/` — and you
   chown them individually (never the repo root). The rest of the repo stays
   owned by root; `config.yaml` and other tracked files are mode 644, readable
-  by the container user as-is. (Symptom of a missed `drops/` chown: the weekly
+  by the container user as-is. (`site/output/` and `pipeline/state/` are
+writable surfaces too; they're the bind mounts for the live site and the
+price DB, created and chowned in the block above.) (Symptom of a missed `drops/` chown: the weekly
   run renders the draft fine but crashes at the end with `PermissionError`
   moving the flyer into `drops/_archive/`.)
 - **Never set `WUM_UID`/`WUM_GID` to 0.** The image defaults them to 1000
@@ -141,8 +180,8 @@ Two traps worth knowing, both learned the hard way:
   version of this guide auto-wrote `WUM_UID=$(id -u)`; as root that's `0` and
   it breaks the build. It's gone now — don't reintroduce it.)
 
-The first hit at `https://<domain>` will 404 (volume is empty until the first
-publish). That's expected — Caddy is up, the site just hasn't been built yet.
+The first hit at `https://<domain>` will 404 (`site/output` is empty until the
+first publish). That's expected — Caddy is up, the site just hasn't been built yet.
 
 ## 6. First draft + publish
 
@@ -248,7 +287,7 @@ ssh root@<ip>
 cd /srv/wum
 git pull
 docker compose build pipeline    # only if pipeline/ changed
-docker compose restart caddy     # only if Caddyfile changed
+systemctl reload caddy           # only if Caddyfile changed (zero downtime)
 ```
 ## 8b Code updates without re-reading the ads
 
@@ -268,42 +307,127 @@ up new code. Caddy keeps serving the existing site through the update.
 Three different "updates" that are easy to confuse:
 - **Pipeline code changed** (`pipeline/`, templates) → `docker compose build pipeline`.
   Templates are baked into the image, so a `git pull` alone is not enough.
-- **Caddyfile changed** (CSP, headers, routing) → `docker compose restart caddy`.
-  The Caddyfile is a bind mount, so no rebuild — just a config reload.
+- **Caddyfile changed** (CSP, headers, routing) → `systemctl reload caddy`.
+  Host Caddy imports the repo's file directly, so it's just a reload. If the
+  reload fails, Caddy keeps running the old config; check `journalctl -u caddy`.
 - **Caddy version update** (new Caddy release) → see below.
 
 ### Updating Caddy itself
 
-The service is pinned to the floating `caddy:2-alpine` tag, so updating is just
-pulling the newest 2.x image and recreating the container:
+Nothing to do: Caddy comes from its apt repo, and `unattended-upgrades`
+installs new releases with the nightly OS patches (§5 adds the repo to its
+allow-list). To update by hand right now:
+
+```bash
+apt update && apt install --only-upgrade caddy   # restarts Caddy; certs persist in /var/lib/caddy
+caddy version
+```
+
+### One-time: moving Caddy out of Docker (done 2026-12)
+
+Only for a box set up before this change (Caddy in the `wum-caddy` container,
+site and state in Docker volumes). Takes about 10 minutes; the site is down only for
+the seconds between stopping the container and starting host Caddy.
 
 ```bash
 cd /srv/wum
-docker compose pull caddy     # fetch the latest caddy:2-alpine
-docker compose up -d caddy     # recreate the container on the new image
-docker image prune -f          # optional: reclaim the old image layer
+docker volume ls | grep wum      # note the real names, normally wum_wum_site / wum_wum_state
+
+# 1. Install host Caddy + config exactly as in §5 (apt repo, stub, wum.env,
+#    drop-in), but DON'T restart it yet; the container still holds :80/:443.
+#    (apt's first auto-start of caddy will fail on the busy ports; that's fine.)
+
+# 2. Pull the new code and copy the volumes into the new host folders.
+git pull
+mkdir -p site/output pipeline/state
+docker run --rm -v wum_wum_site:/from:ro  -v /srv/wum/site/output:/to    alpine cp -a /from/. /to/
+docker run --rm -v wum_wum_state:/from:ro -v /srv/wum/pipeline/state:/to alpine cp -a /from/. /to/
+chown -R 1000:1000 site/output pipeline/state
+
+# 3. Swap: stop the container, start host Caddy (it issues fresh certs in seconds).
+docker rm -f wum-caddy
+systemctl restart caddy
+journalctl -u caddy -n 50 --no-pager   # look for "certificate obtained successfully"
+curl -sI https://$(grep ^WUM_DOMAIN /etc/caddy/wum.env | cut -d= -f2)/ | head -1
+
+# 4. Rebuild the pipeline (compose changed) and republish so /api/ and the
+#    open data appear.
+docker compose build pipeline
+docker compose run --rm pipeline python run.py --rerender
+docker compose run --rm pipeline python run.py --publish
+
+# 5. Once the site looks right, remove the old volumes.
+docker volume rm wum_wum_site wum_wum_state wum_caddy_data wum_caddy_config
 ```
 
-Safe and near-zero-downtime: TLS certs + the ACME account live in the
-`caddy_data` volume (not the container), so an update never re-issues certs.
-Only a sub-second blip while the container recreates. Run it whenever — a
-monthly habit, or when you see a Caddy security release.
+**Rollback** (before step 5): `systemctl stop caddy && systemctl disable caddy`,
+`git checkout <previous commit>`, `docker compose up -d caddy`. The old volumes
+are untouched until step 5.
 
 ## 9. Backup
 
-Two volumes hold state worth keeping:
-- `caddy_data` — TLS account + issued certs. Losing it forces a fresh cert
-  issuance on next start; Let's Encrypt has rate limits but you'd recover.
-- `wum_site` — currently-published HTML. Losing it just shows a 404 until
-  the next publish; not critical.
+**The one thing that can't be rebuilt is the price history**
+(`pipeline/state/prices.sqlite`); every week not saved is gone for good.
+Everything else rebuilds: the site from a publish, certs by Caddy on start,
+config from git.
 
-A weekly `docker run --rm -v wum_caddy_data:/data -v $(pwd):/backup alpine
-tar czf /backup/caddy_data.tgz /data` snapshot is enough for the cert volume.
-The pipeline output is rebuildable from the mailbox + AI on demand.
+Each publish writes a consistent snapshot to `pipeline/state/backup/prices.sqlite`
+(written to a temp file, then renamed, so a pull never sees half a file).
+A box at home **pulls** it over NetBird. The VPS never holds credentials for
+anything at home, so a compromised VPS can't reach the home network.
+(Last-resort fallback: the public `/data/prices.sqlite` is also a full copy as
+of the last publish.)
+
+### On the VPS (as root)
+
+```bash
+# Backup user: no password, can only rsync state/backup/ read-only.
+adduser --disabled-password --gecos "" wumbackup
+which rrsync                     # ships with Ubuntu's rsync package
+install -d -m 700 -o wumbackup -g wumbackup /home/wumbackup/.ssh
+# Paste the home box's PUBLIC key (wum_backup.pub) into the line below.
+# from= pins it to the home box's NetBird IP; restrict kills forwarding/pty.
+echo 'restrict,from="<HOME_NETBIRD_IP>",command="/usr/bin/rrsync -ro /srv/wum/pipeline/state/backup/" ssh-ed25519 AAAA... wum-backup' \
+  > /home/wumbackup/.ssh/authorized_keys
+chown wumbackup:wumbackup /home/wumbackup/.ssh/authorized_keys
+chmod 600 /home/wumbackup/.ssh/authorized_keys
+
+# Only allow SSH from the home box over the NetBird interface (wt0).
+ufw allow in on wt0 from <HOME_NETBIRD_IP> to any port 22 proto tcp
+```
+
+### NetBird (in the dashboard): this is the real isolation
+
+- **Delete or disable the "Default" All ↔ All policy.** NetBird ships with
+  every peer able to reach every other peer in both directions; left on, a
+  compromised VPS could reach the home box and everything else on the mesh.
+- Put the VPS in a group like `wum-vps` and the backup box in `home-backup`.
+- Add one policy: `home-backup` → `wum-vps`, **TCP 22 only, not bidirectional**.
+- Leave NetBird's own SSH server feature off on the VPS.
+- Check from the VPS: `nc -zv <HOME_NETBIRD_IP> 22` should fail.
+
+### On the home backup box
+
+Use a dedicated unprivileged user. Copy `scripts/wum-backup-pull` there
+(it has no other dependencies besides rsync, ssh, python3).
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/wum_backup -N "" -C wum-backup   # → paste .pub on the VPS
+ssh-keyscan <VPS_NETBIRD_IP> >> ~/.ssh/known_hosts                # then verify the fingerprint
+WUM_BACKUP_HOST=<VPS_NETBIRD_IP> ./wum-backup-pull                 # first run by hand
+# Daily, e.g. crontab -e:
+# 30 3 * * * WUM_BACKUP_HOST=<VPS_NETBIRD_IP> $HOME/bin/wum-backup-pull >> $HOME/backups/wum/pull.log 2>&1
+```
+
+It keeps a dated copy each time the DB changes, keeps every copy for a year
+(always the newest 10), and refuses a pulled file that isn't a valid database
+with the expected tables, so a tampered or corrupted snapshot can't push out
+the good history. Worth adding: point the home box's own off-site backup
+at `~/backups/wum/dated/`.
 
 ## 10. Operational notes
 
-- **Logs:** `docker compose logs -f caddy` for the web server; `/var/log/wum.log`
+- **Logs:** `journalctl -u caddy -f` for the web server; `/var/log/wum.log`
   for the weekly job (or `docker compose logs pipeline` if you ran it ad hoc).
 - **Disk usage:** Chromium images + Python deps take ~600 MB. Drafts + output
   are trivial. The cron job pulls flyer images via Claude vision — that's all

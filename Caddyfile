@@ -1,5 +1,9 @@
 # Caddy serves the rendered static site at WUM_DOMAIN with auto-TLS.
-# `caddy_data` volume holds the ACME account + certs across restarts.
+# Runs on the HOST (Caddy's apt package, systemd), not in Docker: the stub
+# /etc/caddy/Caddyfile just imports this file (deploy/caddy/), and
+# WUM_DOMAIN / WUM_TLS_EMAIL come from /etc/caddy/wum.env via a systemd
+# drop-in, so Caddy never sees the pipeline's secrets in /srv/wum/.env.
+# Certs live in /var/lib/caddy. Apply changes: systemctl reload caddy.
 #
 # CSP allows: same-origin assets + Google Fonts (the template loads
 # Montserrat) + Rybbit analytics (script + event beacons to app.rybbit.io).
@@ -12,7 +16,7 @@
 }
 
 {$WUM_DOMAIN} {
-	root * /srv
+	root * /srv/wum/site/output
 	encode gzip zstd
 	file_server
 

@@ -363,6 +363,8 @@ def publish_data(draft_dir: Path, db_path: Path, base_url: str | None) -> str:
     report = WeeklyReport.from_dict(
         json.loads((draft_dir / "report.json").read_text(encoding="utf-8")))
     n_s, n_d = pricedb.record(db_path, report)
+    # Off-site backup copy, pulled by the home box (docs/deploy.md §9).
+    pricedb.snapshot(db_path, Path(db_path).parent / "backup" / "prices.sqlite")
     pricedb.export(db_path, draft_dir / "data", base_url=base_url, license_id=LICENSE)
     n_files = build(db_path, report, draft_dir / "api" / "v1", base_url)
     (draft_dir / "llms.txt").write_text(llms_txt(base_url), encoding="utf-8")
