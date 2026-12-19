@@ -196,12 +196,11 @@ restrict,from="HOME_NETBIRD_IP",command="/usr/bin/rrsync -ro /srv/wum/pipeline/s
 ```bash
 chown wumbackup:wumbackup /home/wumbackup/.ssh/authorized_keys
 chmod 600 /home/wumbackup/.ssh/authorized_keys
-ufw allow in on wt0 from HOME_NETBIRD_IP to any port 22 proto tcp
 nc -zv -w 3 HOME_NETBIRD_IP 22   # from the VPS to home: this should FAIL
 ```
 
 - [ ] authorized_keys has the restrict/from/command line
-- [ ] ufw rule added
+- [ ] No firewall change needed: wum01 uses Hetzner's cloud firewall, which can't see inside the NetBird tunnel. The NetBird policy (B1) plus the key's `from=`/rrsync line is the control.
 - [ ] VPS **cannot** reach the home box
 
 ### B4. Home box: first pull, then schedule it

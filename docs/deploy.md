@@ -394,8 +394,11 @@ echo 'restrict,from="<HOME_NETBIRD_IP>",command="/usr/bin/rrsync -ro /srv/wum/pi
 chown wumbackup:wumbackup /home/wumbackup/.ssh/authorized_keys
 chmod 600 /home/wumbackup/.ssh/authorized_keys
 
-# Only allow SSH from the home box over the NetBird interface (wt0).
-ufw allow in on wt0 from <HOME_NETBIRD_IP> to any port 22 proto tcp
+# Firewall: wum01 uses Hetzner's cloud firewall, not ufw. That firewall can't
+# filter traffic inside NetBird's tunnel (it only sees encrypted WireGuard UDP),
+# so access over NetBird is controlled by the NetBird policy plus the key's
+# from= / rrsync restrictions above. No firewall rule needed for the backup.
+# (If ufw is ever enabled on the host: ufw allow in on wt0 from <HOME_NETBIRD_IP> to any port 22 proto tcp)
 ```
 
 ### NetBird (in the dashboard): this is the real isolation
