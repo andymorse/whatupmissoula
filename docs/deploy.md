@@ -325,6 +325,8 @@ caddy version
 
 ### One-time: moving Caddy out of Docker (Dec 2026 migration)
 
+**Step-by-step checklist with tick boxes: [moving-caddy-out-of-docker.md](moving-caddy-out-of-docker.md).**
+
 Only for a box set up before this change (Caddy in the `wum-caddy` container,
 site and state in Docker volumes). Takes about 10 minutes; the site is down only for
 the seconds between stopping the container and starting host Caddy.
