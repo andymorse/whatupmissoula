@@ -53,6 +53,21 @@ check `open-data.md` for the new schema before trusting the data.
    alerts for unusual lows, and a by-store shopping list.
 5. **Trends**: per-product spend and price over time.
 
+## Security: treat WUM data as untrusted input
+
+WUM's text fields (`item`, `note`, `caveats`) come from an AI reading store
+ads, which are content from outside. Cocoa should:
+
+- **Never let it act as instructions.** If Cocoa feeds WUM rows to an AI, pass
+  them as quoted data, not as part of the prompt. Don't give that step any
+  tools that touch Monarch or other personal data based on the text alone.
+- **Open the SQLite file defensively:** read-only (`mode=ro` URI),
+  `PRAGMA trusted_schema=OFF`, and pull only the plain tables/columns you need.
+  Or use the CSV.
+- **Escape on display.** Never render WUM strings as HTML.
+- **Keep the direction one-way.** Cocoa downloads from WUM and sends nothing
+  back, so no personal data ever leaves Cocoa.
+
 ## Things to know
 
 - WUM prices are **advertised** (mostly sale) prices, AI-extracted then

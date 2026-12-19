@@ -83,11 +83,24 @@ CSV_COLUMNS = ["week_of", "store", "store_kind", "valid_from", "valid_through",
                "product_key"]
 
 
+def _csv_safe(v):
+    """Neutralize spreadsheet formula injection (OWASP): item/note text comes
+    from AI-read store ads, and a cell starting with = + - @ would be executed
+    by Excel/Sheets. Numbers pass through untouched."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
 def connect(path: str | Path) -> sqlite3.Connection:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path)
     con.execute("PRAGMA foreign_keys = ON")
+    # The file is published. Zero deleted rows on disk so a corrected or pulled
+    # week can't be recovered from free pages of the public copy. (Some SQLite
+    # builds default to this; don't rely on it.)
+    con.execute("PRAGMA secure_delete = ON")
     con.executescript(DDL + VIEW)
     con.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)",
                 (str(SCHEMA_VERSION),))
@@ -138,13 +151,12 @@ def export(db_path: str | Path, out_dir: str | Path, *, base_url: str | None = N
     out.mkdir(parents=True, exist_ok=True)
     src = connect(db_path)
     try:
-        # Consistent snapshot via the backup API (safe even mid-write).
+        # VACUUM INTO writes a compacted, consistent copy with no free pages,
+        # so nothing deleted from the master DB ships in the public file.
         dst_path = out / "prices.sqlite"
         if dst_path.exists():
             dst_path.unlink()
-        dst = sqlite3.connect(dst_path)
-        src.backup(dst)
-        dst.close()
+        src.execute("VACUUM INTO ?", (str(dst_path),))
 
         rows = src.execute(
             f"SELECT {', '.join(CSV_COLUMNS)} FROM deal_history"
@@ -152,7 +164,7 @@ def export(db_path: str | Path, out_dir: str | Path, *, base_url: str | None = N
         with (out / "deals.csv").open("w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(CSV_COLUMNS)
-            w.writerows(rows)
+            w.writerows([[_csv_safe(v) for v in r] for r in rows])
 
         weeks = [r[0] for r in src.execute(
             "SELECT DISTINCT week_of FROM ad_weeks ORDER BY week_of")]
